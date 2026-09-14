@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breno Weslley — Caso técnico: automação de crédito via WhatsApp</title>
+<meta name="description" content="Caso técnico da esteira de venda de crédito consignado via WhatsApp construída por Breno Weslley: arquitetura, decisões de engenharia e resultados.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F2F4F7;
+    --paper: #FFFFFF;
+    --ink: #142033;
+    --muted: #5A6577;
+    --line: #D5DBE3;
+    --auto: #128C5C;
+    --auto-soft: #E3F4EC;
+    --human: #B86F12;
+    --human-soft: #FBEFDC;
+    --ai: #2F5FD1;
+    --ai-soft: #E4EBFB;
+    --maxw: 900px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--ai); outline-offset: 3px; border-radius: 4px; }
+
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+
+  /* Header */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding: 22px 0 10px;
+  }
+  .who { line-height: 1.3; }
+  .who strong { font-weight: 600; font-size: 17px; display: block; }
+  .who span { color: var(--muted); font-size: 15px; }
+  .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); padding: 3px; }
+  .lang button {
+    font: inherit; font-size: 14px; font-weight: 500; color: var(--muted);
+    background: transparent; border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer;
+  }
+  .lang button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+  /* Hero */
+  .hero { padding: 40px 0 32px; }
+  .hero h1 {
+    font-size: clamp(32px, 5.2vw, 52px); line-height: 1.06; letter-spacing: -0.022em;
+    font-weight: 600; margin: 0 0 20px; max-width: 16ch;
+  }
+  .hero p.lead { font-size: 19px; max-width: 62ch; margin: 0 0 14px; }
+  .hero p.role { color: var(--muted); max-width: 62ch; margin: 0; font-size: 16px; }
+
+  /* Before / after */
+  .results { padding: 8px 0 44px; }
+  .results h2 { font-size: 15px; font-weight: 600; color: var(--muted); margin: 0 0 14px; }
+  .cmp { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 6px 22px; }
+  .row { display: grid; grid-template-columns: 1.15fr 2fr; gap: 20px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .metric { font-weight: 600; font-size: 16px; line-height: 1.3; }
+  .row .metric small { display: block; font-weight: 400; color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .bars { display: grid; gap: 8px; }
+  .bar { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 10px; font-size: 14px; }
+  .bar .lab { color: var(--muted); }
+  .bar .track { position: relative; height: 22px; border-radius: 6px; background: #EEF1F5; overflow: visible; }
+  .bar .fill { height: 100%; border-radius: 6px; background: var(--line); min-width: 4px; }
+  .bar.after .fill { background: var(--auto); }
+  .bar .val { position: absolute; left: 0; top: 50%; transform: translateY(-50%); padding-left: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .bar.after .val { color: #fff; }
+  .bar.before .val { color: var(--ink); }
+  .bar .val.outside { left: auto; padding-left: 0; }
+  .note { color: var(--muted); font-size: 14px; margin: 12px 0 0; max-width: 70ch; }
+
+  /* Sections */
+  section { padding: 34px 0; border-top: 1px solid var(--line); }
+  section h2 { font-size: clamp(24px, 3vw, 30px); letter-spacing: -0.015em; font-weight: 600; line-height: 1.15; margin: 0 0 8px; }
+  section p.intro { color: var(--muted); max-width: 66ch; margin: 0 0 26px; }
+
+  /* Legend */
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 0 0 22px; font-size: 14px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .dot.auto { background: var(--auto); }
+  .dot.ai { background: var(--ai); }
+  .dot.human { background: var(--human); }
+
+  /* Pipeline */
+  .pipe { list-style: none; margin: 0; padding: 0; position: relative; }
+  .pipe::before { content: ""; position: absolute; left: 15px; top: 14px; bottom: 14px; width: 2px; background: var(--line); }
+  .stage { position: relative; display: grid; grid-template-columns: 32px 1fr; gap: 18px; padding: 0 0 26px; }
+  .stage:last-child { padding-bottom: 0; }
+  .stage .mark {
+    width: 32px; height: 32px; border-radius: 50%; background: var(--paper); border: 2px solid var(--line);
+    display: grid; place-items: center; font-weight: 600; font-size: 13px; color: var(--muted); position: relative; z-index: 1;
+  }
+  .stage[data-actor="auto"] .mark { border-color: var(--auto); color: var(--auto); }
+  .stage[data-actor="ai"] .mark { border-color: var(--ai); color: var(--ai); }
+  .stage[data-actor="human"] .mark { border-color: var(--human); color: var(--human); }
+  .stage .body { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .stage h3 { margin: 0 0 6px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .stage p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .tag { font-size: 12.5px; font-weight: 500; padding: 3px 9px; border-radius: 999px; }
+  .tag.auto { background: var(--auto-soft); color: var(--auto); }
+  .tag.ai { background: var(--ai-soft); color: var(--ai); }
+  .tag.human { background: var(--human-soft); color: var(--human); }
+
+  /* Architecture layers */
+  .layers { display: grid; gap: 10px; }
+  .layer { display: grid; grid-template-columns: 150px 1fr; gap: 16px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .layer h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .layer p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  /* Decisions */
+  .decisions { display: grid; gap: 22px; }
+  .decision h3 { margin: 0 0 6px; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+  .decision p { margin: 0; color: var(--muted); max-width: 70ch; }
+
+  /* Footprint */
+  .foot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .foot div { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .foot b { display: block; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+  .foot span { color: var(--muted); font-size: 14px; }
+
+  /* Aside project */
+  .aside { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; max-width: 72ch; }
+  .aside h3 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+  .aside p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  /* Stack + footer */
+  .stack { display: flex; flex-wrap: wrap; gap: 8px; }
+  .stack span { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 14px; }
+  footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14.5px; }
+  footer p { margin: 0 0 6px; max-width: 70ch; }
+  footer a { color: var(--ink); }
+
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    .row { grid-template-columns: 1fr; gap: 10px; }
+    .layer { grid-template-columns: 1fr; gap: 6px; }
+    .foot { grid-template-columns: 1fr 1fr; }
+    .bar { grid-template-columns: 60px 1fr; }
+    .cmp { padding: 4px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="who">
+      <strong>Breno Weslley</strong>
+      <span data-t="role"></span>
+    </div>
+    <div class="lang" role="group" aria-label="Idioma / Language">
+      <button type="button" data-lang="pt" aria-pressed="true">Português</button>
+      <button type="button" data-lang="en" aria-pressed="false">English</button>
+    </div>
+  </header>
+
+  <div class="hero">
+    <h1 data-t="h1"></h1>
+    <p class="lead" data-t="lead"></p>
+    <p class="role" data-t="myrole"></p>
+  </div>
+
+  <div class="results">
+    <h2 data-t="resultsTitle"></h2>
+    <div class="cmp" id="cmp"></div>
+    <p class="note" data-t="resultsNote"></p>
+  </div>
+
+  <section>
+    <h2 data-t="pipeTitle"></h2>
+    <p class="intro" data-t="pipeIntro"></p>
+    <div class="legend">
+      <span><i class="dot auto"></i><em data-t="legAuto" style="font-style:normal"></em></span>
+      <span><i class="dot ai"></i><em data-t="legAi" style="font-style:normal"></em></span>
+      <span><i class="dot human"></i><em data-t="legHuman" style="font-style:normal"></em></span>
+    </div>
+    <ol class="pipe" id="pipe"></ol>
+  </section>
+
+  <section>
+    <h2 data-t="archTitle"></h2>
+    <p class="intro" data-t="archIntro"></p>
+    <div class="layers" id="layers"></div>
+  </section>
+
+  <section>
+    <h2 data-t="decTitle"></h2>
+    <p class="intro" data-t="decIntro"></p>
+    <div class="decisions" id="decisions"></div>
+  </section>
+
+  <section>
+    <h2 data-t="footTitle"></h2>
+    <div class="foot" id="foot"></div>
+  </section>
+
+  <section>
+    <h2 data-t="asideTitle"></h2>
+    <div class="aside">
+      <h3 data-t="asideH3"></h3>
+      <p data-t="asideP"></p>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-t="stackTitle"></h2>
+    <div class="stack" id="stack"></div>
+  </section>
+
+  <footer>
+    <p data-t="footNote1"></p>
+    <p data-t="footNote2"></p>
+    <p><a href="https://www.linkedin.com/in/brenoweslley" rel="me">linkedin.com/in/brenoweslley</a></p>
+  </footer>
+</div>
+
+<script>
+const content = {
+  pt: {
+    role: "Analista de automação, Aster Soluções Financeiras",
+    h1: "Uma esteira de crédito consignado que vende sozinha pelo WhatsApp",
+    lead: "Caso técnico da automação comercial da Aster Soluções Financeiras (2025–2026): como uma operação de crédito do trabalhador e FGTS passou a atender, negociar e contratar pelo WhatsApp sem depender do vendedor em cada etapa.",
+    myrole: "Meu papel: responsável técnico pelo desenvolvimento e manutenção da automação, de ponta a ponta, em dupla com um parceiro técnico. Arquitetura, código, integrações bancárias, IA de negociação, camada de dados e comunicação com o negócio.",
+    resultsTitle: "Antes e depois (dez/2025 a set/2026)",
+    resultsNote: "Números fornecidos pela empresa. O crescimento de vendas também foi apoiado por novas frentes de captação; o ganho de capacidade de atendimento é atribuível à automação.",
+    rows: [
+      { metric: "Leads atendidos por dia", sub: "de 6 para 8 vendedores no período", before: "4 mil", after: "100 mil+", pctBefore: 4, pctAfter: 100 },
+      { metric: "Vendas mensais de crédito do trabalhador", sub: "", before: "R$ 500 mil", after: "R$ 7 mi+", pctBefore: 7, pctAfter: 100 },
+      { metric: "Fechado sem interferência humana", sub: "autocontratação conduzida pelo bot", before: "0%", after: "~50% (R$ 3,5 mi/mês)", pctBefore: 0, pctAfter: 50 }
+    ],
+    beforeLab: "antes", afterLab: "depois",
+    pipeTitle: "A esteira, etapa por etapa",
+    pipeIntro: "Cada lead passa por estas etapas. A cor indica quem conduz: a automação determinística, a IA de negociação, ou uma pessoa, que entra apenas em exceção e sempre com o contexto da conversa.",
+    legAuto: "Automação", legAi: "IA + resolver", legHuman: "Pessoa, em exceção",
+    stages: [
+      { actor: "auto", t: "Identificação de origem", d: "Reconhece de onde o lead veio (tráfego pago, orgânico ou base própria), abre o protocolo de atendimento e envia o evento de atribuição para a Meta Conversions API. Sem isso, não dá para saber qual campanha converte.", tags: ["Automação"] },
+      { actor: "auto", t: "Recepção", d: "Boas-vindas, identificação do assunto (CLT, FGTS, INSS) e roteamento para a esteira certa. Mensagens curtas, com botões, e reengajamento automático se o cliente some.", tags: ["Automação"] },
+      { actor: "auto", t: "Pré-análise offline", d: "Antes de gastar chamada em API de banco, o CPF passa por uma base offline e por regras internas de idade, vínculo empregatício e política. Quem não tem chance é informado na hora, com educação.", tags: ["Automação"] },
+      { actor: "auto", t: "Consulta online e elegibilidade multibanco", d: "Consulta às instituições parceiras seguindo uma ordem de tentativa configurável. Um motor único consolida a política de cada banco e grava o status por banco na camada de dados.", tags: ["Automação"] },
+      { actor: "auto", t: "Simulação e seleção de tabela", d: "Entre as tabelas disponíveis, seleciona a melhor para o cliente por uma lista de prioridade, calcula o mês da primeira parcela e monta a proposta em linguagem simples.", tags: ["Automação"] },
+      { actor: "ai", t: "Negociação", d: "O cliente responde à proposta em texto livre. Um classificador de intenção (LLM) devolve JSON com o que ele quer: outro valor, outra parcela, outro prazo, contratar, ou falar com alguém. Um resolver determinístico em JavaScript decide o que fazer e re-simula. Quem escala para uma pessoa é o código, não o modelo.", tags: ["IA + resolver", "Pessoa, em exceção"] },
+      { actor: "auto", t: "Termo de aceite e coleta de dados", d: "Termo, dados bancários e chave PIX coletados por formulários nativos do WhatsApp (Meta Flows), com validação e reenvio automático quando o cliente não completa.", tags: ["Automação"] },
+      { actor: "auto", t: "Digitação", d: "A proposta é criada na instituição escolhida e registrada no CRM, com renovação automática de token, verificação de duplicidade e tratamento de conta, agência e endereço.", tags: ["Automação"] },
+      { actor: "auto", t: "Formalização e acompanhamento", d: "Link de assinatura, lembretes agendados para quem não assinou e acompanhamento de status por webhook até a liberação do crédito.", tags: ["Automação", "Pessoa, em exceção"] },
+      { actor: "human", t: "Suporte e exceções", d: "Dúvidas fora do roteiro, cliente inativo, desvio de contexto e falhas monitoradas vão para o vendedor com comentários, etiquetas e o estado da negociação. Ninguém começa do zero.", tags: ["Pessoa, em exceção"] }
+    ],
+    archTitle: "Como está montado",
+    archIntro: "Plataforma de orquestração para o desenho dos fluxos, código em JavaScript para tudo que é regra de negócio, e um banco de dados que funciona como fonte de verdade.",
+    layers: [
+      { h: "Canais", p: "WhatsApp (mensagens, botões e formulários Meta Flows) e Instagram, com o mesmo roteamento de entrada." },
+      { h: "Orquestração", p: "Mais de 40 fluxos na plataforma Hyperflow, com cerca de 25 mil linhas de JavaScript (Node.js) organizadas em blocos por domínio: dados, elegibilidade, simulação, digitação, acompanhamento." },
+      { h: "Dados", p: "Supabase (Postgres) como fonte de verdade: clientes, vínculos empregatícios, elegibilidade por banco, origem de tráfego e amostragem de mensagens fora de contexto para evoluir o classificador." },
+      { h: "Integrações", p: "APIs de seis instituições financeiras (Facta, C6, V8, 3RN, Handmais e Presença), CRM New Corban, enriquecimento cadastral, OpenAI para classificação, Meta Conversions API para atribuição e Google Sheets para relatórios da operação." },
+      { h: "Operação", p: "Disparo em massa com rotação de números e controle de cota, rotinas agendadas (cron), monitoramento de falha no atendimento e classificação de blacklist." }
+    ],
+    decTitle: "Decisões que fizeram diferença",
+    decIntro: "As escolhas que explicam por que o sistema é confiável o bastante para fechar contrato sem alguém olhando.",
+    decisions: [
+      { h: "A IA classifica, o código decide", p: "O modelo só lê a mensagem e devolve intenções em JSON estruturado. Valor, parcela e prazo são recalculados por um resolver determinístico com árvore de decisão. Resultado: nenhum número inventado numa conversa de crédito, e cada caminho pode ser testado." },
+      { h: "Elegibilidade como motor, não como if espalhado", p: "A política de cada banco vive em um lugar só, e a ordem de tentativa é configuração, não código. Entrar com um banco novo é adicionar um módulo e uma posição na lista, sem reescrever a esteira." },
+      { h: "Offline antes de online", p: "A pré-análise em base offline filtra a maior parte dos CPFs sem chance antes de qualquer chamada externa. Menos custo de API, resposta mais rápida e menos erro para tratar." },
+      { h: "Cada resposta vira dado", p: "Todo resultado de elegibilidade, motivo de recusa e mensagem fora de contexto é gravado. É isso que permite medir conversão por etapa e melhorar o classificador com exemplos reais." },
+      { h: "Pessoa entra com contexto", p: "Toda transferência carrega comentários, etiquetas e o estado da negociação. O vendedor recebe o caso pronto para reverter, não uma conversa para reler do início." }
+    ],
+    footTitle: "Em números",
+    foot: [
+      { b: "40+", s: "fluxos em produção" },
+      { b: "~25 mil", s: "linhas de JavaScript" },
+      { b: "6", s: "instituições financeiras integradas" },
+      { b: "10+", s: "integrações externas" }
+    ],
+    asideTitle: "Fora da esteira",
+    asideH3: "Controle de acesso com reconhecimento facial",
+    asideP: "Automação para o eletroposto da empresa: a pessoa se cadastra pelo WhatsApp, envia uma selfie, e o sistema registra o cadastro no banco de dados e no dispositivo de reconhecimento facial (Intelbras), que passa a liberar o portão. Mesma stack, problema diferente.",
+    stackTitle: "Stack",
+    stack: ["JavaScript / Node.js", "Supabase (Postgres)", "Hyperflow", "OpenAI API", "WhatsApp Business (Cloud API, Flows)", "Meta Conversions API", "REST e webhooks", "Google Sheets API"],
+    footNote1: "Esta página descreve arquitetura e resultados. Endpoints, credenciais, regras de política de crédito, prompts e detalhes internos foram omitidos de propósito.",
+    footNote2: "Breno Weslley, Rondonópolis, Mato Grosso."
+  },
+  en: {
+    role: "Automation Analyst, Aster Soluções Financeiras",
+    h1: "A payroll-loan pipeline that sells on its own over WhatsApp",
+    lead: "Technical case study of the sales automation at Aster Soluções Financeiras (2025–2026): how a Brazilian payroll-deducted loan operation (CLT and FGTS credit) came to qualify, negotiate and close contracts over WhatsApp without a salesperson at every step.",
+    myrole: "My role: technical lead responsible for building and maintaining the automation end to end, working in a pair with a technical partner. Architecture, code, bank integrations, negotiation AI, data layer and communication with the business.",
+    resultsTitle: "Before and after (Dec 2025 to Sep 2026)",
+    resultsNote: "Figures provided by the company. Sales growth was also supported by new lead-generation channels; the gain in handling capacity is attributable to the automation.",
+    rows: [
+      { metric: "Leads handled per day", sub: "sales team grew from 6 to 8 in the period", before: "4k", after: "100k+", pctBefore: 4, pctAfter: 100 },
+      { metric: "Monthly payroll-loan sales", sub: "", before: "R$ 500k", after: "R$ 7M+", pctBefore: 7, pctAfter: 100 },
+      { metric: "Closed with no human involvement", sub: "self-contracting driven by the bot", before: "0%", after: "~50% (R$ 3.5M/month)", pctBefore: 0, pctAfter: 50 }
+    ],
+    beforeLab: "before", afterLab: "after",
+    pipeTitle: "The pipeline, stage by stage",
+    pipeIntro: "Every lead goes through these stages. The color shows who is driving: deterministic automation, the negotiation AI, or a person, who only steps in on exceptions and always with the conversation's context.",
+    legAuto: "Automation", legAi: "AI + resolver", legHuman: "Person, on exception",
+    stages: [
+      { actor: "auto", t: "Source identification", d: "Recognizes where the lead came from (paid traffic, organic or own database), opens the service ticket and sends the attribution event to the Meta Conversions API. Without it, there is no way to know which campaign converts.", tags: ["Automation"] },
+      { actor: "auto", t: "Reception", d: "Welcome, topic identification (private-sector CLT, FGTS, INSS) and routing to the right pipeline. Short messages with buttons, and automatic re-engagement when the customer goes quiet.", tags: ["Automation"] },
+      { actor: "auto", t: "Offline pre-analysis", d: "Before spending a call on a bank API, the customer's tax ID is checked against an offline base and internal rules on age, employment record and policy. Anyone with no chance is told right away, politely.", tags: ["Automation"] },
+      { actor: "auto", t: "Online check and multi-bank eligibility", d: "Queries the partner institutions in a configurable order of attempts. A single engine consolidates each bank's policy and records a per-bank status in the data layer.", tags: ["Automation"] },
+      { actor: "auto", t: "Simulation and rate-table selection", d: "Among the available rate tables, picks the best one for the customer from a priority list, computes the first-installment month and writes the offer in plain language.", tags: ["Automation"] },
+      { actor: "ai", t: "Negotiation", d: "The customer replies to the offer in free text. An intent classifier (LLM) returns JSON with what they want: a different amount, installment, term, to sign, or to talk to someone. A deterministic JavaScript resolver decides what to do and re-simulates. Escalation to a person is decided by code, not by the model.", tags: ["AI + resolver", "Person, on exception"] },
+      { actor: "auto", t: "Consent and data collection", d: "Consent term, bank details and PIX key collected through native WhatsApp forms (Meta Flows), with validation and automatic re-send when the customer doesn't finish.", tags: ["Automation"] },
+      { actor: "auto", t: "Proposal entry", d: "The proposal is created at the chosen institution and recorded in the CRM, with automatic token renewal, duplicate checks and normalization of account, branch and address data.", tags: ["Automation"] },
+      { actor: "auto", t: "Signing and follow-up", d: "Signature link, scheduled reminders for those who haven't signed, and status tracking via webhook until the credit is disbursed.", tags: ["Automation", "Person, on exception"] },
+      { actor: "human", t: "Support and exceptions", d: "Off-script questions, inactive customers, context drift and monitored failures go to a salesperson with comments, labels and the negotiation state. Nobody starts from zero.", tags: ["Person, on exception"] }
+    ],
+    archTitle: "How it's built",
+    archIntro: "An orchestration platform for designing the flows, JavaScript for everything that is business logic, and a database that acts as the source of truth.",
+    layers: [
+      { h: "Channels", p: "WhatsApp (messages, buttons and Meta Flows forms) and Instagram, sharing the same inbound routing." },
+      { h: "Orchestration", p: "40+ flows on the Hyperflow platform, with about 25k lines of JavaScript (Node.js) organized in blocks by domain: data, eligibility, simulation, proposal entry, follow-up." },
+      { h: "Data", p: "Supabase (Postgres) as the source of truth: customers, employment records, per-bank eligibility, traffic source and a sample of out-of-context messages used to improve the classifier." },
+      { h: "Integrations", p: "APIs of six financial institutions (Facta, C6, V8, 3RN, Handmais and Presença), New Corban CRM, customer-data enrichment, OpenAI for classification, Meta Conversions API for attribution and Google Sheets for operational reports." },
+      { h: "Operations", p: "Bulk messaging with number rotation and quota control, scheduled jobs (cron), failure monitoring on live conversations and blacklist classification." }
+    ],
+    decTitle: "Decisions that made the difference",
+    decIntro: "The choices that explain why the system is trusted to close a contract with nobody watching.",
+    decisions: [
+      { h: "The AI classifies, the code decides", p: "The model only reads the message and returns intents as structured JSON. Amount, installment and term are recalculated by a deterministic resolver with a decision tree. Result: no made-up numbers in a credit conversation, and every path can be tested." },
+      { h: "Eligibility as an engine, not scattered ifs", p: "Each bank's policy lives in one place, and the order of attempts is configuration, not code. Onboarding a new bank means adding a module and a position in the list, not rewriting the pipeline." },
+      { h: "Offline before online", p: "Offline pre-analysis filters out most no-chance customers before any external call. Lower API cost, faster answers and fewer errors to handle." },
+      { h: "Every answer becomes data", p: "Every eligibility result, rejection reason and out-of-context message is stored. That is what makes it possible to measure conversion per stage and improve the classifier with real examples." },
+      { h: "People step in with context", p: "Every handoff carries comments, labels and the negotiation state. The salesperson gets a case ready to recover, not a conversation to re-read from the start." }
+    ],
+    footTitle: "By the numbers",
+    foot: [
+      { b: "40+", s: "flows in production" },
+      { b: "~25k", s: "lines of JavaScript" },
+      { b: "6", s: "financial institutions integrated" },
+      { b: "10+", s: "external integrations" }
+    ],
+    asideTitle: "Outside the pipeline",
+    asideH3: "Access control with facial recognition",
+    asideP: "Automation for the company's EV charging site: a person registers over WhatsApp, sends a selfie, and the system records them in the database and in the facial-recognition device (Intelbras), which then opens the gate for them. Same stack, different problem.",
+    stackTitle: "Stack",
+    stack: ["JavaScript / Node.js", "Supabase (Postgres)", "Hyperflow", "OpenAI API", "WhatsApp Business (Cloud API, Flows)", "Meta Conversions API", "REST and webhooks", "Google Sheets API"],
+    footNote1: "This page describes architecture and results. Endpoints, credentials, credit-policy rules, prompts and internal details were left out on purpose.",
+    footNote2: "Breno Weslley, Rondonópolis, Mato Grosso, Brazil."
+  }
+};
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function tagClass(label, c) {
+  if (label === c.legAuto) return "auto";
+  if (label === c.legAi) return "ai";
+  return "human";
+}
+
+function render(lang) {
+  const c = content[lang];
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
+  document.querySelectorAll("[data-t]").forEach(el => { el.textContent = c[el.dataset.t]; });
+  document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+
+  document.getElementById("cmp").innerHTML = c.rows.map(r => `
+    <div class="row">
+      <div class="metric">${esc(r.metric)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</div>
+      <div class="bars">
+        <div class="bar before"><span class="lab">${esc(c.beforeLab)}</span>
+          <div class="track"><div class="fill" style="width:${Math.max(r.pctBefore, 1)}%"></div><span class="val ${r.pctBefore < 22 ? "outside" : ""}" style="${r.pctBefore < 22 ? `left:calc(${Math.max(r.pctBefore,1)}% + 8px)` : ""}">${esc(r.before)}</span></div></div>
+        <div class="bar after"><span class="lab">${esc(c.afterLab)}</span>
+          <div class="track"><div class="fill" style="width:${r.pctAfter}%"></div><span class="val">${esc(r.after)}</span></div></div>
+      </div>
+    </div>`).join("");
+
+  document.getElementById("pipe").innerHTML = c.stages.map((s, i) => `
+    <li class="stage" data-actor="${s.actor}">
+      <div class="mark" aria-hidden="true">${i + 1}</div>
+      <div class="body">
+        <h3>${esc(s.t)}</h3>
+        <p>${esc(s.d)}</p>
+        <div class="tags">${s.tags.map(t => `<span class="tag ${tagClass(t, c)}">${esc(t)}</span>`).join("")}</div>
+      </div>
+    </li>`).join("");
+
+  document.getElementById("layers").innerHTML = c.layers.map(l => `
+    <div class="layer"><h3>${esc(l.h)}</h3><p>${esc(l.p)}</p></div>`).join("");
+
+  document.getElementById("decisions").innerHTML = c.decisions.map(d => `
+    <div class="decision"><h3>${esc(d.h)}</h3><p>${esc(d.p)}</p></div>`).join("");
+
+  document.getElementById("foot").innerHTML = c.foot.map(f => `
+    <div><b>${esc(f.b)}</b><span>${esc(f.s)}</span></div>`).join("");
+
+  document.getElementById("stack").innerHTML = c.stack.map(s => `<span>${esc(s)}</span>`).join("");
+
+  document.title = lang === "pt"
+    ? "Breno Weslley — Caso técnico: automação de crédito via WhatsApp"
+    : "Breno Weslley — Case study: WhatsApp credit automation";
+}
+
+document.querySelectorAll(".lang button").forEach(b => {
+  b.addEventListener("click", () => {
+    const lang = b.dataset.lang;
+    history.replaceState(null, "", lang === "pt" ? location.pathname : "#en");
+    render(lang);
+  });
+});
+
+render(location.hash === "#en" ? "en" : "pt");
+</script>
+</body>
+</html>
